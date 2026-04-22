@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Signal Desk MVP</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <p class="eyebrow">Telegram Monitor</p>
+        <h1>Signal Desk</h1>
+        <p class="brand-copy">Операторский стол для поиска релевантных обсуждений и ручного подтверждения ответов.</p>
+      </div>
+      <nav class="nav">
+        <button class="nav-link active" data-view="dashboard">Дашборд</button>
+        <button class="nav-link" data-view="accounts">Аккаунты</button>
+        <button class="nav-link" data-view="sources">Источники</button>
+        <button class="nav-link" data-view="keywords">Ключевые слова</button>
+        <button class="nav-link" data-view="inbox">Входящие</button>
+        <button class="nav-link" data-view="logs">Журнал</button>
+        <button class="nav-link" data-view="settings">Настройки</button>
+      </nav>
+      <div class="sidebar-foot" id="sidebar-foot"></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="view-overline">Operator Workspace</p>
+          <h2 id="view-title">Дашборд</h2>
+          <p class="view-subtitle" id="view-subtitle">Сводка по очереди и состоянию аккаунтов.</p>
+        </div>
+        <div class="topbar-status">
+          <span class="pill" id="monitor-pill">Loading</span>
+          <span class="pill subtle" id="updated-pill">Syncing</span>
+        </div>
+      </header>
+
+      <section class="screen active" data-view-panel="dashboard">
+        <div class="metric-grid" id="metric-grid"></div>
+        <div class="panel-grid two-up">
+          <article class="panel">
+            <div class="panel-head">
+              <h3>Pipeline</h3>
+              <p>Текущее движение сообщений по очереди</p>
+            </div>
+            <div class="pipeline-grid" id="pipeline-grid"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head">
+              <h3>Safety Alerts</h3>
+              <p>Состояния, которые требуют внимания команды</p>
+            </div>
+            <div class="alert-list" id="alert-list"></div>
+          </article>
+        </div>
+        <article class="panel">
+          <div class="panel-head">
+            <h3>Свежие совпадения</h3>
+            <p>Быстрый доступ к pending-сообщениям</p>
+          </div>
+          <div class="mini-list" id="recent-matches"></div>
+        </article>
+      </section>
+
+      <section class="screen" data-view-panel="accounts">
+        <div class="panel-grid accounts-layout">
+          <article class="panel">
+            <div class="panel-head"><h3>Подключенные аккаунты</h3><p>Статус, лимиты и ограничения</p></div>
+            <div class="account-grid" id="account-grid"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><h3>Добавить аккаунт</h3><p>Локальный MVP создает запись и помечает её как ожидающую OTP/2FA.</p></div>
+            <form class="form-stack" id="account-form">
+              <label><span>Label</span><input name="label" placeholder="Например, Sales West" required></label>
+              <label><span>Телефон</span><input name="phoneNumber" placeholder="+7 900 000-00-00" required></label>
+              <button class="primary" type="submit">Добавить аккаунт</button>
+            </form>
+          </article>
+        </div>
+      </section>
+
+      <section class="screen" data-view-panel="sources">
+        <article class="panel">
+          <div class="panel-head"><h3>Источники мониторинга</h3><p>Назначение ключевых групп и текущие статусы</p></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Источник</th><th>Тип</th><th>Статус</th><th>Группы</th><th>Последняя проверка</th><th>Заметки</th></tr>
+              </thead>
+              <tbody id="sources-body"></tbody>
+            </table>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><h3>Добавить источник</h3><p>Новый URL сразу появится в таблице и будет готов к будущему worker-этапу.</p></div>
+          <form class="form-grid" id="source-form">
+            <label><span>Название</span><input name="title" placeholder="@example_channel" required></label>
+            <label><span>URL</span><input name="url" placeholder="https://t.me/example_channel" required></label>
+            <label><span>Тип</span><select name="type"><option value="chat">chat</option><option value="channel">channel</option><option value="comments">comments</option></select></label>
+            <label class="full"><span>Заметки</span><textarea name="notes" rows="3" placeholder="Что важно по этому источнику"></textarea></label>
+            <div class="full">
+              <span class="field-label">Группы ключей</span>
+              <div class="checkbox-grid" id="source-group-options"></div>
+            </div>
+            <button class="primary full" type="submit">Добавить источник</button>
+          </form>
+        </article>
+      </section>
+
+      <section class="screen" data-view-panel="keywords">
+        <div class="panel-grid two-up">
+          <article class="panel">
+            <div class="panel-head"><h3>Группы ключевых слов</h3><p>Keywords, exact match и minus words</p></div>
+            <div class="keyword-grid" id="keyword-grid"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><h3>Добавить группу</h3><p>Списки вводятся через запятую.</p></div>
+            <form class="form-stack" id="keyword-form">
+              <label><span>Название</span><input name="name" required></label>
+              <label><span>Описание</span><textarea name="description" rows="3"></textarea></label>
+              <label><span>Keywords</span><input name="keywords" placeholder="crm, лиды, воронка"></label>
+              <label><span>Exact</span><input name="exactKeywords" placeholder="ищу crm, нужна crm"></label>
+              <label><span>Negative</span><input name="negativeKeywords" placeholder="вакансия, нанимаем"></label>
+              <label class="checkbox-row"><input type="checkbox" name="morphologyEnabled" checked><span>Учитывать словоформы</span></label>
+              <button class="primary" type="submit">Добавить группу</button>
+            </form>
+          </article>
+        </div>
+        <article class="panel">
+          <div class="panel-head"><h3>AI-контекст</h3><p>Этот блок уйдет в системный промпт для анализа и draft generation.</p></div>
+          <form class="form-grid" id="context-form">
+            <label class="full"><span>Описание продукта</span><textarea id="context-product" rows="4"></textarea></label>
+            <label class="full"><span>Tone of Voice</span><textarea id="context-tone" rows="3"></textarea></label>
+            <label class="full"><span>Правила</span><textarea id="context-rules" rows="4"></textarea></label>
+            <label><span>Хорошие примеры</span><textarea id="context-good" rows="4"></textarea></label>
+            <label><span>Плохие примеры</span><textarea id="context-bad" rows="4"></textarea></label>
+            <button class="primary full" type="submit">Сохранить AI-контекст</button>
+          </form>
+        </article>
+      </section>
+
+      <section class="screen" data-view-panel="inbox">
+        <div class="toolbar">
+          <label><span>Источник</span><select id="filter-source"></select></label>
+          <label><span>Риск</span><select id="filter-risk"><option value="all">Все</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+          <label><span>Статус</span><select id="filter-status"><option value="all">Все</option><option value="pending">pending</option><option value="approved">approved</option><option value="rejected">rejected</option><option value="irrelevant">irrelevant</option></select></label>
+        </div>
+        <div class="inbox-layout">
+          <article class="panel">
+            <div class="message-list" id="message-list"></div>
+          </article>
+          <article class="panel sticky-panel">
+            <div id="message-detail" class="message-detail empty-state">Выберите сообщение слева, чтобы увидеть AI-анализ и черновики.</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="screen" data-view-panel="logs">
+        <article class="panel">
+          <div class="panel-head"><h3>Журнал действий</h3><p>История approve/reject/failure и рабочих заметок</p></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Время</th><th>Действие</th><th>Сообщение</th><th>Аккаунт</th><th>Статус</th><th>Ошибка</th></tr>
+              </thead>
+              <tbody id="logs-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="screen" data-view-panel="settings">
+        <article class="panel">
+          <div class="panel-head"><h3>Глобальные настройки</h3><p>Safety switches и лимиты на уровне приложения</p></div>
+          <form class="form-grid" id="settings-form">
+            <label><span>Workspace name</span><input id="settings-workspace" required></label>
+            <label><span>Min delay before dispatch (sec)</span><input id="settings-delay" type="number" min="0"></label>
+            <label><span>Max per hour</span><input id="settings-hourly" type="number" min="1"></label>
+            <label><span>Max per day</span><input id="settings-daily" type="number" min="1"></label>
+            <label class="checkbox-row"><input id="settings-monitor" type="checkbox"><span>Только мониторинг</span></label>
+            <label class="checkbox-row"><input id="settings-dm" type="checkbox"><span>Разрешить direct messages</span></label>
+            <button class="primary full" type="submit">Сохранить настройки</button>
+          </form>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
