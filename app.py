@@ -181,6 +181,7 @@ if __name__ == "__main__":
     # Railway and similar platforms provide PORT dynamically and expect binding on 0.0.0.0.
     host = os.getenv("SIGNAL_DESK_HOST") or os.getenv("HOST") or "0.0.0.0"
     port = int(os.getenv("PORT") or os.getenv("SIGNAL_DESK_PORT") or "8091")
+    logging.info("Starting Signal Desk on %s:%s using db=%s", host, port, DB_PATH)
     web.run_app(
         create_app(),
         host=host,
