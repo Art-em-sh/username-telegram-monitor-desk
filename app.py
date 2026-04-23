@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import tempfile
 from pathlib import Path
 
 from aiohttp import web
@@ -11,7 +12,7 @@ from database import Database
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
-DB_PATH = BASE_DIR / "data" / "signal_desk.sqlite3"
+DEFAULT_DB_PATH = BASE_DIR / "data" / "signal_desk.sqlite3"
 
 
 class ApiError(Exception):
@@ -35,11 +36,12 @@ async def error_middleware(request: web.Request, handler):
 
 
 def create_app() -> web.Application:
-    database = Database(DB_PATH)
-    database.initialize()
+    database, db_path, fallback_used = create_database_with_fallback()
 
     app = web.Application(middlewares=[error_middleware])
     app["db"] = database
+    app["db_path"] = db_path
+    app["db_fallback_used"] = fallback_used
 
     app.router.add_get("/", handle_index)
     app.router.add_get("/api/health", handle_health)
@@ -60,6 +62,27 @@ def get_db(request: web.Request) -> Database:
     return request.app["db"]
 
 
+def resolve_database_path() -> Path:
+    configured = os.getenv("SIGNAL_DESK_DB_PATH") or os.getenv("DB_PATH")
+    return Path(configured) if configured else DEFAULT_DB_PATH
+
+
+def create_database_with_fallback() -> tuple[Database, Path, bool]:
+    primary_path = resolve_database_path()
+    try:
+        database = Database(primary_path)
+        database.initialize()
+        logging.info("Database initialized at %s", primary_path)
+        return database, primary_path, False
+    except Exception:
+        fallback_path = Path(tempfile.gettempdir()) / "signal_desk.sqlite3"
+        logging.exception("Primary database initialization failed at %s. Falling back to %s", primary_path, fallback_path)
+        database = Database(fallback_path)
+        database.initialize()
+        logging.info("Fallback database initialized at %s", fallback_path)
+        return database, fallback_path, True
+
+
 async def read_json(request: web.Request) -> dict:
     try:
         payload = await request.json()
@@ -78,8 +101,28 @@ async def handle_index(_: web.Request) -> web.FileResponse:
     return web.FileResponse(STATIC_DIR / "index.html")
 
 
-async def handle_health(_: web.Request) -> web.Response:
-    return ok({"status": "ok"})
+async def handle_health(request: web.Request) -> web.Response:
+    static_index_exists = (STATIC_DIR / "index.html").exists()
+    try:
+        get_db(request).ping()
+    except Exception:
+        logging.exception("Healthcheck database ping failed.")
+        raise web.HTTPServiceUnavailable(
+            text='{"ok": false, "error": "database unavailable"}',
+            content_type="application/json",
+        )
+    if not static_index_exists:
+        raise web.HTTPServiceUnavailable(
+            text='{"ok": false, "error": "static index missing"}',
+            content_type="application/json",
+        )
+    return ok(
+        {
+            "status": "ok",
+            "dbPath": str(request.app["db_path"]),
+            "dbFallbackUsed": request.app["db_fallback_used"],
+        }
+    )
 
 
 async def handle_bootstrap(request: web.Request) -> web.Response:
@@ -181,7 +224,7 @@ if __name__ == "__main__":
     # Railway and similar platforms provide PORT dynamically and expect binding on 0.0.0.0.
     host = os.getenv("SIGNAL_DESK_HOST") or os.getenv("HOST") or "0.0.0.0"
     port = int(os.getenv("PORT") or os.getenv("SIGNAL_DESK_PORT") or "8091")
-    logging.info("Starting Signal Desk on %s:%s using db=%s", host, port, DB_PATH)
+    logging.info("Starting Signal Desk on %s:%s using requested db=%s", host, port, resolve_database_path())
     web.run_app(
         create_app(),
         host=host,

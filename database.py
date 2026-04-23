@@ -30,6 +30,10 @@ class Database:
                 self._seed(conn)
             conn.commit()
 
+    def ping(self) -> None:
+        with self.connect() as conn:
+            conn.execute("select 1").fetchone()
+
     def _seed(self, conn: sqlite3.Connection) -> None:
         conn.execute(
             """
